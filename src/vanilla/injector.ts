@@ -45,7 +45,7 @@ import type {
 } from "./molecule";
 import { createScope } from "./scope";
 import { type ScopeSubscription, createScoper } from "./scoper";
-import type { BindingMap, Bindings, Injectable } from "./types";
+import type { BindingMap, Bindings, BindingTuples, Injectable } from "./types";
 
 let globalScopeId = 0;
 
@@ -188,12 +188,8 @@ function getInjectorInternals(
 }
 
 function bindingsToMap(bindings?: Bindings): BindingMap {
-  if (!bindings) return new Map();
-  if (Array.isArray(bindings)) {
-    return new Map(bindings);
-  }
-  // Clones the map to prevent future editing of the original
-  return new Map(bindings.entries());
+  // Arrays of tuples and Maps are both entry iterables; copying prevents later edits leaking in
+  return new Map(bindings as BindingTuples | undefined);
 }
 
 /**
@@ -414,14 +410,9 @@ export function createInjector(
       mounted.deps.allScopes.has(key),
     );
 
-    if (dependencyCache.has(m)) {
-      const cachedDeps = dependencyCache.get(m)!;
-      if (mounted.deps.allScopes.size !== cachedDeps?.size) {
-        throw new Error(
-          "Molecule is using conditional dependencies. This is not supported.",
-        );
-      }
-      let mismatch = false;
+    const cachedDeps = dependencyCache.get(m);
+    if (cachedDeps) {
+      let mismatch = mounted.deps.allScopes.size !== cachedDeps.size;
       mounted.deps.allScopes.forEach((s) => {
         if (!cachedDeps.has(s)) {
           mismatch = true;
@@ -512,7 +503,8 @@ export function createInjector(
      *
      * But registering cleanups, we still need to listen to unmounts for default scopes
      */
-    const usedDefaultScopes = Array.from(mol.deps.defaultScopes.values()).map(
+    const usedDefaultScopes = Array.from(
+      mol.deps.defaultScopes,
       (s) => s.defaultTuple,
     );
     scoper.registerCleanups(usedDefaultScopes, cleanupSet);

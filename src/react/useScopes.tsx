@@ -34,8 +34,9 @@ export function useScopes(
   return useStartedValue(
     sub,
     sub.tuples,
-    () => sub.start(),
-    () => sub.stop(),
+    // Stable `tuples` (not start()'s fresh array) lets an unchanged subscription skip a render
+    () => (sub.start(), sub.tuples),
+    sub.stop,
   );
 }
 
