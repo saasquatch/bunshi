@@ -125,7 +125,7 @@ export function createScoper(instrumentation?: Instrumentation) {
   const releasedSubscriptions = new WeakSet<ScopeSubscription>();
 
   function getScopes<T>(tuples: ScopeTuple<T>[]): ScopeTuple<T>[] {
-    return tuples.map((t) => getScope(t));
+    return tuples.map(getScope);
   }
 
   /**
@@ -201,7 +201,6 @@ export function createScoper(instrumentation?: Instrumentation) {
     } else {
       releasedSubscriptions.add(subscriptionObj);
     }
-    if (!tuples) return;
 
     const cleanupSets = releaseTuples(tuples, subscriptionObj);
     const cleanupsToRun = new Set<CleanupCallback>();
@@ -318,20 +317,23 @@ export function createScoper(instrumentation?: Instrumentation) {
       registerCleanups(this.tuples, cleanups);
     }
     __tupleMap = new Map<AnyMoleculeScope, AnyScopeTuple>();
-    __stableArray: AnyScopeTuple[] = [];
+    __stableArray?: AnyScopeTuple[];
     get tuples(): AnyScopeTuple[] {
-      return this.__stableArray;
+      // Rebuilt lazily: molecules re-lease every default tuple on each lookup
+      return (this.__stableArray ||= Array.from(this.__tupleMap.values()));
     }
     expand(next: AnyScopeTuple[]) {
       const tuples = getScopes(next);
       tuples.forEach((t) => {
-        this.__tupleMap.set(t[0], t);
+        if (this.__tupleMap.get(t[0]) !== t) {
+          this.__tupleMap.set(t[0], t);
+          this.__stableArray = undefined;
+        }
       });
-      this.__stableArray = Array.from(this.__tupleMap.values());
       return tuples;
     }
     start() {
-      return startSubscriptions(this, this.__stableArray);
+      return startSubscriptions(this, this.tuples);
     }
     stop() {
       stopSubscription(new Set(this.tuples), this);
