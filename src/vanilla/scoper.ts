@@ -181,7 +181,9 @@ export function createScoper(instrumentation?: Instrumentation) {
     subscriptionObj: ScopeSubscription,
     tuples: AnyScopeTuple[],
   ): AnyScopeTuple[] {
-    return tuples.map((t) => startSubscription(subscriptionObj, t));
+    const started = tuples.map((t) => startSubscription(subscriptionObj, t));
+    // Keep identity when unchanged so React consumers can bail out of re-rendering
+    return started.every((t, i) => t === tuples[i]) ? tuples : started;
   }
 
   /**
@@ -319,19 +321,27 @@ export function createScoper(instrumentation?: Instrumentation) {
     }
     __tupleMap = new Map<AnyMoleculeScope, AnyScopeTuple>();
     __stableArray: AnyScopeTuple[] = [];
+    __dirty = false;
     get tuples(): AnyScopeTuple[] {
+      // Rebuilt lazily: molecules re-lease every default tuple on each lookup
+      if (this.__dirty) {
+        this.__stableArray = Array.from(this.__tupleMap.values());
+        this.__dirty = false;
+      }
       return this.__stableArray;
     }
     expand(next: AnyScopeTuple[]) {
       const tuples = getScopes(next);
       tuples.forEach((t) => {
-        this.__tupleMap.set(t[0], t);
+        if (this.__tupleMap.get(t[0]) !== t) {
+          this.__tupleMap.set(t[0], t);
+          this.__dirty = true;
+        }
       });
-      this.__stableArray = Array.from(this.__tupleMap.values());
       return tuples;
     }
     start() {
-      return startSubscriptions(this, this.__stableArray);
+      return startSubscriptions(this, this.tuples);
     }
     stop() {
       stopSubscription(new Set(this.tuples), this);

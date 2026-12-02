@@ -315,11 +315,12 @@ export function createInjector(
       const cachedValue = moleculeCache.get(deps);
 
       if (cachedValue) {
-        // Extend the lease to include the any default scopes
-        // that are implicitly leased
-        cachedValue.deps.defaultScopes.forEach((s) => {
-          props.lease(s.defaultTuple);
-        });
+        // `previous` already leased its default scopes into this subscription
+        if (cachedValue !== props.previous) {
+          cachedValue.deps.defaultScopes.forEach((s) => {
+            props.lease(s.defaultTuple);
+          });
+        }
 
         injectorProps.instrumentation?.stage1CacheHit(m, cachedValue);
         return cachedValue;

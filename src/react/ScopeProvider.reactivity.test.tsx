@@ -104,3 +104,37 @@ test("Is reactive to changes in ScopeProvider", async () => {
     [7],
   ]);
 });
+
+describe("Render counts", () => {
+  const NumberScope = createScope(0);
+  const NumberMol = molecule(() => use(NumberScope));
+  const rendered = vi.fn();
+  const Display = () => {
+    rendered(useMolecule(NumberMol));
+    return null;
+  };
+  let setValue: (v: number) => void;
+  const App = () => {
+    const [value, set] = useState(1);
+    setValue = set;
+    return (
+      <ScopeProvider scope={NumberScope} value={value}>
+        <Display />
+      </ScopeProvider>
+    );
+  };
+
+  beforeEach(() => rendered.mockReset());
+
+  test("Mounting under a ScopeProvider renders consumers once", () => {
+    render(<App />);
+    expect(rendered.mock.calls).toStrictEqual([[1]]);
+  });
+
+  test("Changing a ScopeProvider value never renders the stale value", () => {
+    render(<App />);
+    rendered.mockReset();
+    act(() => setValue(2));
+    expect(rendered.mock.calls).toStrictEqual([[2]]);
+  });
+});
