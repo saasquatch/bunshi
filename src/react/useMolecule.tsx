@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { MoleculeScopeOptions } from "../shared/MoleculeScopeOptions";
 import { MoleculeOrInterface } from "../vanilla";
 import type { ScopeProvider } from "./ScopeProvider";
 import { flattenTuples } from "./internal/flattenTuples";
+import { useStartedValue } from "./internal/useStartedValue";
 import { useInjector } from "./useInjector";
 import { useScopeTuplesRaw } from "./useScopes";
 
@@ -29,7 +30,6 @@ export function useMolecule<T>(
 
   const inputTuples = useScopeTuplesRaw(options);
   const [value, handle] = useMemo(() => {
-    // console.log("==== fresh Memo! =====");
     return injector.useLazily(mol, ...inputTuples);
   }, [
     mol,
@@ -40,17 +40,5 @@ export function useMolecule<T>(
     ...flattenTuples(inputTuples),
   ]);
 
-  const [mutableValue, setMutableValue] = useState(() => value);
-
-  useEffect(() => {
-    // console.log("==== useEffect! =====");
-    const subbedValue = handle.start();
-    setMutableValue(() => subbedValue);
-    return () => {
-      // console.log("==== CLEANUP useEffect! =====");
-      handle.stop();
-    };
-  }, [handle]);
-
-  return mutableValue;
+  return useStartedValue(handle, value, handle.start, handle.stop);
 }

@@ -1,7 +1,14 @@
 import { act, render } from "@testing-library/react";
 import React, { useState } from "react";
 import { createLifecycleUtils } from "../shared/testing/lifecycle";
-import { ScopeProvider, createScope, molecule, use, useMolecule } from "./";
+import {
+  ScopeProvider,
+  createScope,
+  molecule,
+  use,
+  useMolecule,
+  useScopes,
+} from "./";
 
 const TestCope = createScope<{ number?: number }>({});
 
@@ -103,4 +110,55 @@ test("Is reactive to changes in ScopeProvider", async () => {
     [6],
     [7],
   ]);
+});
+
+describe("Render counts", () => {
+  const NumberScope = createScope(0);
+  const NumberMol = molecule(() => use(NumberScope));
+  const rendered = vi.fn();
+  const Display = () => {
+    rendered(useMolecule(NumberMol));
+    return null;
+  };
+  let setValue: (v: number) => void;
+  const App = () => {
+    const [value, set] = useState(1);
+    setValue = set;
+    return (
+      <ScopeProvider scope={NumberScope} value={value}>
+        <Display />
+      </ScopeProvider>
+    );
+  };
+
+  beforeEach(() => rendered.mockReset());
+
+  test("Mounting under a ScopeProvider renders consumers once", () => {
+    render(<App />);
+    expect(rendered.mock.calls).toStrictEqual([[1]]);
+  });
+
+  test("Changing a ScopeProvider value never renders the stale value", () => {
+    render(<App />);
+    rendered.mockReset();
+    act(() => setValue(2));
+    expect(rendered.mock.calls).toStrictEqual([[2]]);
+  });
+});
+
+test("Consumers mounted together share one tuple per scope value", () => {
+  const SharedScope = createScope(0);
+  const seen: unknown[] = [];
+  const Consumer = ({ slot }: { slot: number }) => {
+    const tuples = useScopes({ withScope: [SharedScope, 1] });
+    seen[slot] = tuples.find(([scope]) => scope === SharedScope);
+    return null;
+  };
+  render(
+    <>
+      <Consumer slot={0} />
+      <Consumer slot={1} />
+    </>,
+  );
+  expect(seen[1]).toBe(seen[0]);
 });

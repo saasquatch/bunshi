@@ -1,10 +1,11 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef } from "react";
 import { MoleculeScopeOptions } from "../shared/MoleculeScopeOptions";
 import { dstream } from "../shared/getDownstreamScopes";
 import { ComponentScope, ScopeTuple } from "../vanilla";
 import { AnyScopeTuple } from "../vanilla/internal/internal-types";
 import { ScopeContext } from "./contexts/ScopeContext";
 import { flattenTuples } from "./internal/flattenTuples";
+import { useStartedValue } from "./internal/useStartedValue";
 import { useInjector } from "./useInjector";
 
 /**
@@ -30,17 +31,13 @@ export function useScopes(
     return innerSub;
   }, [injector, ...flattened]);
 
-  const [tuples, setTuples] = useState(sub.tuples);
-
-  useEffect(() => {
-    const subbedTuples = sub.start();
-    setTuples(subbedTuples);
-    return () => {
-      sub.stop();
-    };
-  }, [sub, setTuples]);
-
-  return tuples;
+  return useStartedValue(
+    sub,
+    sub.tuples,
+    // Adopt canonical tuples from start(), but return the stable array so unchanged subs skip a render
+    () => (sub.expand(sub.start()), sub.tuples),
+    sub.stop,
+  );
 }
 
 /**
