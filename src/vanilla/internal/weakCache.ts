@@ -83,21 +83,6 @@ export type DeepCache<TKey extends {}, TValue> = {
   ): TValue;
 
   get(deps: Deps<TKey>): TValue | undefined;
-
-  /**
-   * Create or update an item in the cache
-   *
-   * If the cache is empty, then a new item is created.
-   *
-   * If the cache has an item, then use the callback function to update it.
-   *
-   * @param createFn
-   * @param deps
-   */
-  upsert(
-    createFn: (previous: TValue | undefined) => TValue,
-    deps: Deps<TKey>,
-  ): void;
 };
 
 export const createDeepCache = <TKey extends {}, TValue>(): DeepCache<
@@ -120,15 +105,6 @@ export const createDeepCache = <TKey extends {}, TValue>(): DeepCache<
     setWeakCacheItem(cache, deps, newObject);
     return newObject;
   };
-  const upsert = (
-    createFn: (previous: TValue | undefined) => TValue,
-    deps: Deps<TKey>,
-  ) => {
-    if (!deps.length) throw new Error("Dependencies need to exist.");
-    const cachedValue = getWeakCacheItem(cache, deps);
-    const newObject = createFn(cachedValue);
-    setWeakCacheItem(cache, deps, newObject);
-  };
 
   const remove = (...deps: Deps<TKey>) => {
     removeWeakCacheItem(cache, deps);
@@ -140,7 +116,6 @@ export const createDeepCache = <TKey extends {}, TValue>(): DeepCache<
     get,
     cache,
     deepCache,
-    upsert,
     remove,
   };
 };

@@ -34,8 +34,8 @@ export function useScopes(
   return useStartedValue(
     sub,
     sub.tuples,
-    // Stable `tuples` (not start()'s fresh array) lets an unchanged subscription skip a render
-    () => (sub.start(), sub.tuples),
+    // Adopt canonical tuples from start(), but return the stable array so unchanged subs skip a render
+    () => (sub.expand(sub.start()), sub.tuples),
     sub.stop,
   );
 }

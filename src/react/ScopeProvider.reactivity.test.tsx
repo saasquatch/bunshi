@@ -1,7 +1,14 @@
 import { act, render } from "@testing-library/react";
 import React, { useState } from "react";
 import { createLifecycleUtils } from "../shared/testing/lifecycle";
-import { ScopeProvider, createScope, molecule, use, useMolecule } from "./";
+import {
+  ScopeProvider,
+  createScope,
+  molecule,
+  use,
+  useMolecule,
+  useScopes,
+} from "./";
 
 const TestCope = createScope<{ number?: number }>({});
 
@@ -137,4 +144,21 @@ describe("Render counts", () => {
     act(() => setValue(2));
     expect(rendered.mock.calls).toStrictEqual([[2]]);
   });
+});
+
+test("Consumers mounted together share one tuple per scope value", () => {
+  const SharedScope = createScope(0);
+  const seen: unknown[] = [];
+  const Consumer = ({ slot }: { slot: number }) => {
+    const tuples = useScopes({ withScope: [SharedScope, 1] });
+    seen[slot] = tuples.find(([scope]) => scope === SharedScope);
+    return null;
+  };
+  render(
+    <>
+      <Consumer slot={0} />
+      <Consumer slot={1} />
+    </>,
+  );
+  expect(seen[1]).toBe(seen[0]);
 });
